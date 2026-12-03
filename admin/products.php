@@ -72,6 +72,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stock = max(0, (int) ($_POST['stock'] ?? 0));
         $sizes = trim($_POST['sizes'] ?? ($category === 's' ? '40,41,42,43,44,45' : 'S,M,L,XL'));
         $popularity = max(0, (int) ($_POST['popularity'] ?? 0));
+        $isPreorder = (($_POST['is_preorder'] ?? '0') === '1') ? 1 : 0;
+        $poEstimateRaw = trim($_POST['po_estimate'] ?? '');
+        $poEstimate = ($isPreorder === 1) ? ($poEstimateRaw !== '' ? $poEstimateRaw : '7-14 hari kerja') : null;
         $description = trim($_POST['description'] ?? '');
 
         if ($name === '' || $brand === '') {
@@ -82,11 +85,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($error === '') {
                 if ($action === 'create') {
                     $stmt = $conn->prepare('
-                        INSERT INTO products (name, subtitle, brand, category, gender, price, stock, sizes, popularity, description, image)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO products (name, subtitle, brand, category, gender, price, stock, sizes, popularity, is_preorder, po_estimate, description, image)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ');
                     $stmt->bind_param(
-                        'sssssiisiss',
+                        'sssssiisiisss',
                         $name,
                         $subtitle,
                         $brand,
@@ -96,6 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $stock,
                         $sizes,
                         $popularity,
+                        $isPreorder,
+                        $poEstimate,
                         $description,
                         $uploadedImage
                     );
@@ -112,11 +117,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if ($uploadedImage !== null) {
                             $stmt = $conn->prepare('
                                 UPDATE products
-                                SET name = ?, subtitle = ?, brand = ?, category = ?, gender = ?, price = ?, stock = ?, sizes = ?, popularity = ?, description = ?, image = ?
+                                SET name = ?, subtitle = ?, brand = ?, category = ?, gender = ?, price = ?, stock = ?, sizes = ?, popularity = ?, is_preorder = ?, po_estimate = ?, description = ?, image = ?
                                 WHERE id = ?
                             ');
                             $stmt->bind_param(
-                                'sssssiisissi',
+                                'sssssiisiisssi',
                                 $name,
                                 $subtitle,
                                 $brand,
@@ -126,6 +131,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $stock,
                                 $sizes,
                                 $popularity,
+                                $isPreorder,
+                                $poEstimate,
                                 $description,
                                 $uploadedImage,
                                 $id
@@ -133,11 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         } else {
                             $stmt = $conn->prepare('
                                 UPDATE products
-                                SET name = ?, subtitle = ?, brand = ?, category = ?, gender = ?, price = ?, stock = ?, sizes = ?, popularity = ?, description = ?
+                                SET name = ?, subtitle = ?, brand = ?, category = ?, gender = ?, price = ?, stock = ?, sizes = ?, popularity = ?, is_preorder = ?, po_estimate = ?, description = ?
                                 WHERE id = ?
                             ');
                             $stmt->bind_param(
-                                'sssssiisisi',
+                                'sssssiisiissi',
                                 $name,
                                 $subtitle,
                                 $brand,
@@ -147,6 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $stock,
                                 $sizes,
                                 $popularity,
+                                $isPreorder,
+                                $poEstimate,
                                 $description,
                                 $id
                             );
@@ -169,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare('UPDATE products SET stock = ? WHERE id = ?');
             $stmt->bind_param('ii', $stock, $id);
             if ($stmt->execute()) {
-                $message = 'Stok produk diperbarui.';
+                $message = 'Stok/kuota produk diperbarui.';
             } else {
                 $error = 'Gagal memperbarui stok.';
             }
@@ -251,7 +260,7 @@ if ($resProducts) {
           <?php if ($lowStockFilter): ?>
             Menampilkan produk dengan stok &le; 5 &bull; <a href="products.php" style="text-decoration:underline">Tampilkan semua</a>
           <?php else: ?>
-            Tambah, ubah stok/harga, atau hapus produk katalog Makassar Running Gear.
+            Tambah, ubah stok/status Pre-Order, atau hapus produk katalog Makassar Running Gear.
           <?php endif; ?>
         </p>
 
@@ -290,10 +299,18 @@ if ($resProducts) {
               <option value="f" <?= (($editProduct['gender'] ?? '') === 'f') ? 'selected' : '' ?>>Wanita</option>
             </select>
 
+            <select name="is_preorder" aria-label="Status Ketersediaan">
+              <option value="0" <?= ((int) ($editProduct['is_preorder'] ?? 0) === 0) ? 'selected' : '' ?>>Ready Stock</option>
+              <option value="1" <?= ((int) ($editProduct['is_preorder'] ?? 0) === 1) ? 'selected' : '' ?>>Pre-Order (PO)</option>
+            </select>
+
+            <input type="text" name="po_estimate" placeholder="Estimasi Pre-Order (isi jika Pre-Order, misal: 7-14 hari kerja)"
+              value="<?= htmlspecialchars($editProduct['po_estimate'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+
             <input type="number" name="price" placeholder="Harga (Rupiah, misal: 3700000)" min="0" required
               value="<?= htmlspecialchars((string) ($editProduct['price'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 
-            <input type="number" name="stock" placeholder="Stok awal" min="0" required
+            <input type="number" name="stock" placeholder="Stok / Kuota PO" min="0" required
               value="<?= htmlspecialchars((string) ($editProduct['stock'] ?? '10'), ENT_QUOTES, 'UTF-8') ?>">
 
             <input type="text" name="sizes" placeholder="Ukuran dipisah koma (misal: 40,41,42,43,44,45 atau S,M,L,XL)" required
@@ -325,24 +342,31 @@ if ($resProducts) {
             <tr>
               <th>ID</th>
               <th>Produk</th>
-              <th>Brand</th>
-              <th>Kategori</th>
+              <th>Kategori &amp; Status</th>
               <th>Harga</th>
               <th>Stok Cepat</th>
               <th>Aksi</th>
             </tr>
             <?php if (empty($products)): ?>
-              <tr><td colspan="7" class="mu">Belum ada produk.</td></tr>
+              <tr><td colspan="6" class="mu">Belum ada produk.</td></tr>
             <?php else: ?>
               <?php foreach ($products as $p): ?>
+                <?php $isPo = ((int) ($p['is_preorder'] ?? 0)) === 1; ?>
                 <tr>
                   <td><?= (int) $p['id'] ?></td>
                   <td>
-                    <b><?= htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') ?></b><br>
+                    <b><?= htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') ?></b> (<?= htmlspecialchars($p['brand'], ENT_QUOTES, 'UTF-8') ?>)<br>
                     <small class="mu"><?= htmlspecialchars($p['subtitle'], ENT_QUOTES, 'UTF-8') ?> &bull; Ukuran: <?= htmlspecialchars($p['sizes'], ENT_QUOTES, 'UTF-8') ?></small>
                   </td>
-                  <td><?= htmlspecialchars($p['brand'], ENT_QUOTES, 'UTF-8') ?></td>
-                  <td><span class="tg"><?= $p['category'] === 's' ? 'Footwear' : 'Apparel' ?></span></td>
+                  <td>
+                    <span class="tg"><?= $p['category'] === 's' ? 'Footwear' : 'Apparel' ?></span>
+                    <?php if ($isPo): ?>
+                      <span class="tg" style="background:#000;color:#fff">Pre-Order</span><br>
+                      <small class="mu">Est: <?= htmlspecialchars($p['po_estimate'] ?: '7-14 hari kerja', ENT_QUOTES, 'UTF-8') ?></small>
+                    <?php else: ?>
+                      <span class="tg">Ready Stock</span>
+                    <?php endif; ?>
+                  </td>
                   <td><?= htmlspecialchars(format_rupiah_prod((int) $p['price']), ENT_QUOTES, 'UTF-8') ?></td>
                   <td>
                     <form method="post" action="products.php" style="display:flex;gap:6px;align-items:center">

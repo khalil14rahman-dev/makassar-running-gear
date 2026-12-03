@@ -76,3 +76,12 @@ INSERT INTO order_items (order_id, product_id, size, qty, price) VALUES
 (1, 1, '42', 1, 3700000),
 (2, 4, 'M', 1, 369000),
 (3, 5, 'L', 1, 1559000);
+
+ALTER TABLE products
+ADD COLUMN is_preorder TINYINT(1) NOT NULL DEFAULT 0 COMMENT '0 = Ready Stock, 1 = Pre-Order' AFTER popularity,
+ADD COLUMN po_estimate VARCHAR(100) DEFAULT NULL COMMENT 'Estimasi waktu pengiriman Pre-Order' AFTER is_preorder;
+
+-- Jadikan 1 produk contoh sebagai Pre-Order untuk pengujian tampilan
+UPDATE products
+SET is_preorder = 1, po_estimate = '7-14 hari kerja'
+WHERE id = 3;

@@ -46,7 +46,7 @@ $subtotal = 0;
 $conn->begin_transaction();
 
 try {
-    $stmtLock = $conn->prepare('SELECT id, name, price, stock FROM products WHERE id = ? FOR UPDATE');
+    $stmtLock = $conn->prepare('SELECT id, name, price, stock, is_preorder, po_estimate FROM products WHERE id = ? FOR UPDATE');
 
     foreach ($items as $item) {
         $productId = (int) ($item['id'] ?? 0);
@@ -66,19 +66,23 @@ try {
         }
 
         $currentStock = (int) $prod['stock'];
+        $isPo = ((int) ($prod['is_preorder'] ?? 0)) === 1;
         if ($currentStock < $qty) {
-            throw new RuntimeException('Stok "' . $prod['name'] . '" tidak mencukupi (tersisa ' . $currentStock . ').');
+            $labelStock = $isPo ? 'Kuota Pre-Order' : 'Stok';
+            throw new RuntimeException($labelStock . ' "' . $prod['name'] . '" tidak mencukupi (tersisa ' . $currentStock . ').');
         }
 
         $unitPrice = (int) $prod['price'];
         $subtotal += $unitPrice * $qty;
 
         $validatedItems[] = [
-            'product_id' => $productId,
-            'name'       => (string) $prod['name'],
-            'size'       => $size,
-            'qty'        => $qty,
-            'price'      => $unitPrice,
+            'product_id'  => $productId,
+            'name'        => (string) $prod['name'],
+            'size'        => $size,
+            'qty'         => $qty,
+            'price'       => $unitPrice,
+            'is_preorder' => $isPo,
+            'po_estimate' => !empty($prod['po_estimate']) ? (string) $prod['po_estimate'] : null,
         ];
     }
     $stmtLock->close();
@@ -109,7 +113,6 @@ try {
     $orderId = (int) $conn->insert_id;
     $stmtOrder->close();
 
-    // Nomor pesanan berurutan melanjutkan SR-1040, SR-1041, SR-1042...
     $orderCode = 'SR-' . (1039 + $orderId);
     $stmtCode = $conn->prepare('UPDATE orders SET order_code = ? WHERE id = ?');
     $stmtCode->bind_param('si', $orderCode, $orderId);

@@ -69,7 +69,7 @@ let BR = {
     ["puma", "Puma"],
   ]),
 };
-let F = { q: "", g: "", z: "", b: "" };
+let F = { q: "", g: "", z: "", b: "", po: "" };
 let sort = "asc";
 let pick = "";
 let paid = null;
@@ -126,8 +126,15 @@ function nav(h) {
 }
 
 function card(p) {
+  const poBadge = p.po
+    ? ' <span class="tg" style="background:#000;color:#fff;margin-left:4px">Pre-Order</span>'
+    : "";
   const stockBadge =
-    typeof p.stock === "number" && p.stock <= 0 ? " &bull; Stok habis" : "";
+    typeof p.stock === "number" && p.stock <= 0
+      ? p.po
+        ? " &bull; Kuota PO penuh"
+        : " &bull; Stok habis"
+      : "";
   return (
     '<a class="card" href="#detail-' +
     p.id +
@@ -135,6 +142,7 @@ function card(p) {
     art(p) +
     '<div class="n">' +
     esc(p.n) +
+    poBadge +
     "</div><small>" +
     esc(p.d) +
     stockBadge +
@@ -173,7 +181,8 @@ function produk() {
       (!F.q || p.n.toLowerCase().includes(F.q) || p.b.toLowerCase().includes(F.q)) &&
       (!F.g || p.g == F.g || p.g == "u") &&
       (!F.z || p.z.map(String).includes(F.z)) &&
-      (!F.b || p.b.toLowerCase() == F.b.toLowerCase()),
+      (!F.b || p.b.toLowerCase() == F.b.toLowerCase()) &&
+      (!F.po || (F.po == "1" ? p.po : !p.po)),
   ).sort((a, b) =>
     sort == "asc"
       ? a.p - b.p
@@ -223,6 +232,10 @@ function produk() {
     '<div class="shop"><aside class="filt"><div><input type="search" placeholder="Cari produk" value="' +
     esc(F.q) +
     '" oninput="F.q=this.value.toLowerCase();draw(1)"></div>' +
+    "<div><h3>Ketersediaan</h3>" +
+    rd("po", "0", "Ready Stock") +
+    rd("po", "1", "Pre-Order") +
+    "</div>" +
     "<div><h3>Gender</h3>" +
     rd("g", "m", "Pria") +
     rd("g", "f", "Wanita") +
@@ -233,7 +246,7 @@ function produk() {
     "<div><h3>Brand</h3>" +
     brandsHtml +
     "</div>" +
-    '<div><button class="btn o" onclick="F={q:\'\',g:\'\',z:\'\',b:\'\'};draw()">Reset filter</button></div></aside>' +
+    '<div><button class="btn o" onclick="F={q:\'\',g:\'\',z:\'\',b:\'\',po:\'\'};draw()">Reset filter</button></div></aside>' +
     "<div>" +
     gridHtml +
     "</div></div>"
@@ -260,11 +273,22 @@ function detail(id) {
     )
     .join("");
 
+  const statusLine = p.po
+    ? '<span class="tg" style="background:#000;color:#fff">Pre-Order</span> Estimasi: <b>' +
+      esc(p.po_est || "7-14 hari kerja") +
+      "</b> &bull; Kuota PO: " +
+      (p.stock ?? 0)
+    : '<span class="tg">Ready Stock</span> &bull; Stok tersedia: ' + (p.stock ?? 0);
+
   const actionBtn = outOfStock
-    ? '<button class="btn o" style="width:100%;cursor:not-allowed" disabled>Stok Habis</button>'
+    ? '<button class="btn o" style="width:100%;cursor:not-allowed" disabled>' +
+      (p.po ? "Kuota Pre-Order Penuh" : "Stok Habis") +
+      "</button>"
     : '<button class="btn" style="width:100%" onclick="add(' +
       p.id +
-      ')">Tambah ke keranjang</button>';
+      ')">' +
+      (p.po ? "Tambah ke keranjang (Pre-Order)" : "Tambah ke keranjang") +
+      "</button>";
 
   return (
     '<div class="det"><div><div class="gal">' +
@@ -274,10 +298,10 @@ function detail(id) {
     "</p></div></div>" +
     '<div><h1 style="font-size:32px">' +
     esc(p.n) +
-    '</h1><div class="mu">' +
+    '</h1><div class="mu" style="margin-bottom:8px">' +
     esc(p.d) +
-    " &bull; Stok tersedia: " +
-    (p.stock ?? 0) +
+    '</div><div style="font-size:14px;margin-bottom:10px">' +
+    statusLine +
     '</div><div style="font-weight:800;font-size:22px;margin:8px 0 16px">' +
     rp(p.p) +
     '</div><hr style="border:0;border-top:1px solid var(--ln)"><h2 style="font-size:18px;margin-top:16px">Ukuran</h2>' +
@@ -300,7 +324,11 @@ function add(id) {
   const nextQty = (c ? c.q : 0) + 1;
   if (typeof p.stock === "number" && nextQty > p.stock) {
     document.getElementById("msg").textContent =
-      "Jumlah melebihi stok yang tersedia (" + p.stock + ").";
+      "Jumlah melebihi " +
+      (p.po ? "kuota PO" : "stok") +
+      " yang tersedia (" +
+      p.stock +
+      ").";
     return;
   }
   if (c) {
@@ -326,6 +354,11 @@ function keranjang() {
     .map((c, i) => {
       const p = P.find((x) => x.id == c.id);
       if (!p) return "";
+      const poInfo = p.po
+        ? " &bull; <b>Pre-Order</b> (Est. " +
+          esc(p.po_est || "7-14 hari kerja") +
+          ")"
+        : "";
       return (
         '<div class="row" style="align-items:center"><span style="width:70px">' +
         art(p) +
@@ -333,6 +366,7 @@ function keranjang() {
         esc(p.n) +
         '</b><br><span class="mu">Ukuran ' +
         esc(c.z) +
+        poInfo +
         '</span></span><span><button class="sz" onclick="q(' +
         i +
         ',-1)">-</button> ' +
@@ -353,7 +387,7 @@ function keranjang() {
     rp(sub()) +
     '</span></div><div class="row"><span>Ongkir</span><span>' +
     rp(ONGKIR) +
-    "</span></div><div class=\"row\"><b>Total</b><b>" +
+    '</span></div><div class="row"><b>Total</b><b>' +
     rp(sub() + ONGKIR) +
     '</b></div><p><a class="btn" style="width:100%;text-align:center" href="#checkout">Lanjut ke pembayaran</a></p></div></div>'
   );
@@ -408,12 +442,15 @@ function checkout() {
     .map((c) => {
       const p = P.find((x) => x.id == c.id);
       if (!p) return "";
+      const poTag = p.po ? " [Pre-Order]" : "";
       return (
         '<div class="row"><span>' +
         esc(p.n) +
         " (" +
         esc(c.z) +
-        ") x" +
+        ")" +
+        poTag +
+        " x" +
         c.q +
         "</span><span>" +
         rp(p.p * c.q) +
@@ -436,7 +473,7 @@ function checkout() {
     summaryHtml +
     '<div class="row"><span>Ongkir</span><span>' +
     rp(ONGKIR) +
-    "</span></div><div class=\"row\"><b>Total</b><b>" +
+    '</span></div><div class="row"><b>Total</b><b>' +
     rp(sub() + ONGKIR) +
     '</b></div><p><button id="btnPay" class="btn" style="width:100%" onclick="bayar()">Pesan lewat WhatsApp</button></p></div></div>'
   );
@@ -488,7 +525,6 @@ async function bayar() {
       throw new Error(result.message || "Gagal memproses pesanan.");
     }
 
-    // Kurangi stok pada state lokal agar katalog langsung sinkron tanpa reload
     cart.forEach((c) => {
       const localProd = P.find((p) => p.id == c.id);
       if (localProd && typeof localProd.stock === "number") {
@@ -497,17 +533,23 @@ async function bayar() {
     });
 
     const lines = result.items
-      .map(
-        (it) =>
+      .map((it) => {
+        const poNote = it.is_preorder
+          ? " [Pre-Order" + (it.po_estimate ? " - Est. " + it.po_estimate : "") + "]"
+          : "";
+        return (
           "- " +
           it.name +
           " (ukuran " +
           it.size +
-          ") x" +
+          ")" +
+          poNote +
+          " x" +
           it.qty +
           " = " +
-          rp(it.price * it.qty),
-      )
+          rp(it.price * it.qty)
+        );
+      })
       .join("\n");
 
     const waText =
@@ -555,13 +597,47 @@ async function bayar() {
 }
 
 function tentang() {
+  const info = window.STORE_INFO || {
+    address: "Jl. Setapak Pengayoman No.4 Blk F21",
+    mapsUrl:
+      "https://www.google.com/maps/search/?api=1&query=Jl.+Setapak+Pengayoman+No.4+Blk+F21+Makassar",
+    mapsEmbedUrl:
+      "https://www.google.com/maps?q=Jl.+Setapak+Pengayoman+No.4+Blk+F21+Makassar&output=embed",
+  };
+
   return (
-    '<h1>Tentang produk kami</h1><p class="mu" style="max-width:60ch">Makassar Running Gear menjual sepatu dan pakaian lari yang kami coba sendiri di jalan. Kami hanya memilih produk yang nyaman dipakai, tahan lama, dan jelas gunanya.</p>' +
-    '<div class="grid" style="margin-top:32px"><div class="box"><h2>Sepatu lari</h2><p class="mu">Bantalan empuk untuk jarak jauh dan model ringan untuk latihan kecepatan. Tersedia ukuran 40 sampai 45.</p></div>' +
+    "<h1>Tentang produk kami</h1>" +
+    '<p class="mu" style="max-width:60ch">Makassar Running Gear menjual sepatu dan pakaian lari yang kami coba sendiri di jalan. Kami hanya memilih produk yang nyaman dipakai, tahan lama, dan jelas gunanya.</p>' +
+    '<div class="grid" style="margin-top:32px">' +
+    '<div class="box"><h2>Sepatu lari</h2><p class="mu">Bantalan empuk untuk jarak jauh dan model ringan untuk latihan kecepatan. Tersedia ukuran 40 sampai 45.</p></div>' +
     '<div class="box"><h2>Pakaian lari</h2><p class="mu">Kaus pendek dan lengan panjang yang cepat kering dan tidak mengganggu gerak. Ukuran S sampai XL.</p></div>' +
-    '<div class="box"><h2>Brand</h2><p class="mu">On Cloud, Adidas, Nike, dan Alo. Semua produk asli.</p></div></div>' +
-    '<h2 style="margin-top:32px">Cara memilih ukuran</h2><p class="mu" style="max-width:60ch">Ukur panjang kaki di sore hari, lalu pilih ukuran yang menyisakan ruang selebar satu jempol di ujung sepatu. Untuk pakaian, pilih ukuran yang pas di badan tanpa menekan.</p><p><a class="btn" href="#produk">Lihat semua produk</a></p>' +
-    '<h2 style="margin-top:32px">Kunjungi toko</h2><p class="mu">Jl. Setapak Pengayoman No.4 Blk F21</p>'
+    '<div class="box"><h2>Brand</h2><p class="mu">On Cloud, Adidas, Nike, dan Alo. Semua produk asli.</p></div>' +
+    "</div>" +
+    '<div class="two" style="margin-top:32px">' +
+    '<div class="box">' +
+    "<h2>Perjalanan sejak 2015</h2>" +
+    '<p class="mu">[Kerangka layout profil &amp; sejarah Makassar Running Gear sejak 2015 — akan dilengkapi setelah konfirmasi narasi resmi dari pihak mitra.]</p>' +
+    "</div>" +
+    '<div class="box">' +
+    "<h2>Sponsorship &amp; komunitas lari</h2>" +
+    '<p class="mu">[Kerangka layout informasi dukungan &amp; ketentuan pengajuan sponsorship untuk komunitas maupun event lari — akan disesuaikan dengan kebijakan mitra.]</p>' +
+    "</div>" +
+    "</div>" +
+    '<h2 style="margin-top:32px">Cara memilih ukuran</h2>' +
+    '<p class="mu" style="max-width:60ch">Ukur panjang kaki di sore hari, lalu pilih ukuran yang menyisakan ruang selebar satu jempol di ujung sepatu. Untuk pakaian, pilih ukuran yang pas di badan tanpa menekan.</p>' +
+    '<p><a class="btn" href="#produk">Lihat semua produk</a></p>' +
+    '<h2 style="margin-top:32px">Kunjungi toko</h2>' +
+    '<p class="mu">' +
+    esc(info.address) +
+    ", Masale, Kec. Panakkukang, Kota Makassar</p>" +
+    '<div class="box" style="padding:0;overflow:hidden;margin-top:12px">' +
+    '<iframe title="Lokasi Makassar Running Gear" src="' +
+    esc(info.mapsEmbedUrl) +
+    '" style="width:100%;height:320px;border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' +
+    "</div>" +
+    '<p style="margin-top:14px"><a class="btn o" href="' +
+    esc(info.mapsUrl) +
+    '" target="_blank" rel="noopener">Buka lokasi di Google Maps</a></p>'
   );
 }
 
@@ -607,6 +683,7 @@ function setF() {
       g: "",
       z: "",
       b: found ? found[1] : "",
+      po: "",
     };
   }
 }
