@@ -48,28 +48,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login Admin - <?= htmlspecialchars(defined('APP_NAME') ? APP_NAME : 'Makassar Running Gear', ENT_QUOTES, 'UTF-8') ?></title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="../assets/css/style.css">
 </head>
 <body>
-  <main style="max-width: 420px; margin: 48px auto; padding: 24px;">
-    <h1>Login Admin</h1>
-    <p>Masuk ke panel pengelola <?= htmlspecialchars(defined('APP_NAME') ? APP_NAME : 'Makassar Running Gear', ENT_QUOTES, 'UTF-8') ?>.</p>
+  <main class="auth" style="padding:24px;min-height:100vh">
+    <div class="auth-card">
+      <span class="logo" style="display:inline-flex;align-items:center;gap:10px">
+        <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+        <?= htmlspecialchars(defined('APP_NAME') ? APP_NAME : 'Makassar Running Gear', ENT_QUOTES, 'UTF-8') ?>
+      </span>
+      <h1>Login Admin</h1>
+      <p class="mu">Masuk ke panel pengelola toko.</p>
 
-    <?php if ($error !== ''): ?>
-      <p role="alert" style="color: #b91c1c; font-weight: 600;"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
-    <?php endif; ?>
+      <?php if ($error !== ''): ?>
+        <p role="alert" class="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+      <?php endif; ?>
 
-    <form method="post" action="login.php" style="display: grid; gap: 12px;">
-      <div>
-        <label for="username">Username</label><br>
-        <input id="username" name="username" type="text" value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required autofocus style="width: 100%; padding: 10px;">
-      </div>
-      <div>
-        <label for="password">Password</label><br>
-        <input id="password" name="password" type="password" required style="width: 100%; padding: 10px;">
-      </div>
-      <button type="submit" class="btn">Masuk</button>
-    </form>
+      <form method="post" action="login.php" style="display:grid;gap:16px;margin-top:20px">
+        <div>
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required autofocus autocomplete="username">
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn block" style="padding:15px">Masuk</button>
+      </form>
+      <p style="margin:20px 0 0;font-size:13px"><a href="../index.php" class="link mu">&larr; Kembali ke toko</a></p>
+    </div>
   </main>
 </body>
 </html>
